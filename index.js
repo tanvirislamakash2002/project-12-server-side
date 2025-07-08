@@ -7,6 +7,7 @@ const { MongoClient, ServerApiVersion } = require('mongodb');
 const port = process.env.PORT || 3000
 const app = express()
 
+//Middleware
 app.use(cors())
 app.use(express.json())
 const uri = process.env.MONGODB_URI;
@@ -23,10 +24,19 @@ const client = new MongoClient(uri, {
 async function run() {
     try {
 
+        const db = client.db('ph-a12-db')
+        const donationCollection = db.collection('donation-collection')
 
-        const database = client.db('ph-a12-database')
-
-
+        app.post('/add-donation', async (req, res) => {
+            try {
+                const newDonation = req.body;
+                const result = await donationCollection.insertOne(newDonation);
+                res.status(201).send(result);
+            } catch (error) {
+                console.error( error);
+                res.status(500).send({ message: 'Failed to add donation' });
+            }
+        });
 
         // Connect the client to the server	(optional starting in v4.7)
         // await client.connect();
