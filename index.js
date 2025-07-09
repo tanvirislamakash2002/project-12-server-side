@@ -1,6 +1,7 @@
 const express = require('express');
 require('dotenv').config()
 const cors = require('cors');
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
 
 const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 
@@ -26,6 +27,122 @@ async function run() {
 
         const db = client.db('ph-a12-db')
         const donationCollection = db.collection('donation-collection')
+        const charityRequestsCollection = db.collection('charity-requests');
+        const usersCollection = db.collection('users');
+
+        // Stripe Payment Intent
+        app.post('/create-payment-intent', async (req, res) => {
+            try {
+                const { amount } = req.body;
+
+                const paymentIntent = await stripe.paymentIntents.create({
+                    amount,
+                    currency: 'usd', // Must specify currency
+                    payment_method_types: ['card'], // Explicitly declare
+                    metadata: req.body.metadata
+                });
+
+                res.json({
+                    clientSecret: paymentIntent.client_secret,
+                    paymentIntentId: paymentIntent.id // Return ID for reference
+                });
+            } catch (err) {
+                res.status(500).json({ message: err.message });
+            }
+        });
+
+        // Handle Charity Role Request Payment
+        app.post('/charity-request', async (req, res) => {
+            try {
+                const { paymentId, userEmail, organizationName, missionStatement } = req.body;
+
+                // Check if user already has a pending/approved request
+                const existingRequest = await charityRequestsCollection.findOne({
+                    userEmail,
+                    status: { $in: ['pending', 'approved'] }
+                });
+
+                if (existingRequest) {
+                    return res.status(400).json({
+                        message: 'You already have a pending or approved request'
+                    });
+                }
+
+                // Create new request
+                const newRequest = {
+                    userEmail,
+                    organizationName,
+                    missionStatement,
+                    paymentId,
+                    amount: 25, // Fixed $25 fee
+                    status: 'pending',
+                    createdAt: new Date()
+                };
+
+                // Save to database
+                const result = await charityRequestsCollection.insertOne(newRequest);
+
+                res.status(201).json({
+                    success: true,
+                    requestId: result.insertedId
+                });
+
+            } catch (err) {
+                res.status(500).json({ message: err.message });
+            }
+        });
+
+        // Admin: Approve/Reject Charity Request
+       app.patch('/charity-requests/:id', async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { status } = req.body;
+
+        // Validate status
+        if (!['approved', 'rejected'].includes(status)) {
+            return res.status(400).json({ message: 'Invalid status' });
+        }
+
+        // 1. Update the request status
+        const result = await charityRequestsCollection.updateOne(
+            { _id: new ObjectId(id) },
+            { $set: { status } }
+        );
+
+        // 2. If approved, upgrade user role
+        if (status === 'approved') {
+            const request = await charityRequestsCollection.findOne({ _id: new ObjectId(id) });
+            
+            await usersCollection.updateOne(
+                { email: request.userEmail },
+                { $set: { role: 'charity' } }
+            );
+        }
+
+        res.json({ 
+            success: true,
+            updated: result.modifiedCount
+        });
+
+    } catch (err) {
+        res.status(500).json({ 
+            success: false,
+            message: err.message 
+        });
+    }
+});
+
+        // Get Charity Requests (for admin dashboard)
+        app.get('/charity-requests', async (req, res) => {
+            try {
+                const { status } = req.query;
+                const query = status ? { status } : {};
+                const requests = await charityRequestsCollection.find(query).toArray();
+                res.json(requests);
+            } catch (err) {
+                res.status(500).json({ message: err.message });
+            }
+        });
 
         // restaurant 
         app.post('/add-donation', async (req, res) => {
