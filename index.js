@@ -2,7 +2,7 @@ const express = require('express');
 require('dotenv').config()
 const cors = require('cors');
 
-const { MongoClient, ServerApiVersion } = require('mongodb');
+const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 
 const port = process.env.PORT || 3000
 const app = express()
@@ -65,16 +65,17 @@ async function run() {
             }
         });
 
-        app.delete('/parcels/:id', async (req, res) => {
+        app.delete('/donation/:id', async (req, res) => {
             try {
                 const id = req.params.id;
+                console.log(id)
 
-                const result = await parcelsCollection.deleteOne({ _id: new ObjectId(id) });
+                const result = await donationCollection.deleteOne({ _id: new ObjectId(id) });
 
                 res.send(result);
             } catch (error) {
-                console.error('Error deleting parcel:', error);
-                res.status(500).send({ message: 'Failed to delete parcel' });
+                console.error('Error deleting your Donation:', error);
+                res.status(500).send({ message: 'Failed to delete your donation' });
             }
         });
 
