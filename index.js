@@ -27,14 +27,54 @@ async function run() {
         const db = client.db('ph-a12-db')
         const donationCollection = db.collection('donation-collection')
 
+        // restaurant 
         app.post('/add-donation', async (req, res) => {
             try {
                 const newDonation = req.body;
                 const result = await donationCollection.insertOne(newDonation);
                 res.status(201).send(result);
             } catch (error) {
-                console.error( error);
+                console.error(error);
                 res.status(500).send({ message: 'Failed to add donation' });
+            }
+        });
+
+        app.get('/donations', async (req, res) => {
+            try {
+                const { email, status } = req.query;
+                let query = {}
+                if (email) {
+                    query = { restaurantEmail: email }
+                }
+
+                if (status) {
+                    query.status = status
+                }
+
+                const options = {
+                    sort: { createdAt: -1 },
+                };
+
+                // console.log('donation query', req.query, query)
+
+                const donation = await donationCollection.find(query, options).toArray();
+                res.send(donation);
+            } catch (error) {
+                console.error(error);
+                res.status(500).send({ message: 'Failed to get your donation' });
+            }
+        });
+
+        app.delete('/parcels/:id', async (req, res) => {
+            try {
+                const id = req.params.id;
+
+                const result = await parcelsCollection.deleteOne({ _id: new ObjectId(id) });
+
+                res.send(result);
+            } catch (error) {
+                console.error('Error deleting parcel:', error);
+                res.status(500).send({ message: 'Failed to delete parcel' });
             }
         });
 
