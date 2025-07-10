@@ -30,6 +30,21 @@ async function run() {
         const charityRequestsCollection = db.collection('charity-requests');
         const usersCollection = db.collection('users');
 
+        // donation details 
+        app.get('/donation/:id', async (req, res) => {
+            try {
+                const { id } = req.params;
+                const donation = await donationCollection.findOne({ _id: new ObjectId(id) });
+                if (!donation) {
+                    return res.status(404).json({ message: 'Donation not found' });
+                }
+                res.json(donation);
+            } catch (err) {
+                res.status(500).json({ message: err.message });
+            }
+        });
+
+
         // user authentication
         app.post('/register-user', async (req, res) => {
             try {
@@ -99,7 +114,7 @@ async function run() {
         });
 
         //transaction history
-        app.get('/charity-request', async (req, res) => {
+        app.get('/charity-requests', async (req, res) => {
             try {
                 const { email, status } = req.query;
                 const query = {};
@@ -137,6 +152,7 @@ async function run() {
                     paymentId,
                     amount: 25, // Fixed $25 fee
                     status: 'pending',
+                    createdAtString: new Date().toISOString(),
                     createdAt: new Date()
                 };
 
@@ -150,6 +166,59 @@ async function run() {
 
             } catch (err) {
                 res.status(500).json({ message: err.message });
+            }
+        });
+
+
+        // restaurant 
+        app.post('/add-donation', async (req, res) => {
+            try {
+                const newDonation = req.body;
+                const result = await donationCollection.insertOne(newDonation);
+                res.status(201).send(result);
+            } catch (error) {
+                console.error(error);
+                res.status(500).send({ message: 'Failed to add donation' });
+            }
+        });
+
+        app.get('/donations', async (req, res) => {
+            try {
+                const { email, status } = req.query;
+                let query = {}
+                if (email) {
+                    query = { restaurantEmail: email }
+                }
+
+                if (status) {
+                    query.status = status
+                }
+
+                const options = {
+                    sort: { createdAt: -1 },
+                };
+
+                // console.log('donation query', req.query, query)
+
+                const donation = await donationCollection.find(query, options).toArray();
+                res.send(donation);
+            } catch (error) {
+                console.error(error);
+                res.status(500).send({ message: 'Failed to get your donation' });
+            }
+        });
+
+        app.delete('/donation/:id', async (req, res) => {
+            try {
+                const id = req.params.id;
+                // console.log(id)
+
+                const result = await donationCollection.deleteOne({ _id: new ObjectId(id) });
+
+                res.send(result);
+            } catch (error) {
+                console.error('Error deleting your Donation:', error);
+                res.status(500).send({ message: 'Failed to delete your donation' });
             }
         });
 
@@ -205,57 +274,28 @@ async function run() {
             }
         });
 
-        // restaurant 
-        app.post('/add-donation', async (req, res) => {
+        app.patch('/donations/:id', async (req, res) => {
             try {
-                const newDonation = req.body;
-                const result = await donationCollection.insertOne(newDonation);
-                res.status(201).send(result);
-            } catch (error) {
-                console.error(error);
-                res.status(500).send({ message: 'Failed to add donation' });
-            }
-        });
+                const { id } = req.params;
+                const { status } = req.body;
 
-        app.get('/donations', async (req, res) => {
-            try {
-                const { email, status } = req.query;
-                let query = {}
-                if (email) {
-                    query = { restaurantEmail: email }
+                if (!['Verified', 'Rejected'].includes(status)) {
+                    return res.status(400).json({ message: 'Invalid status' });
                 }
 
-                if (status) {
-                    query.status = status
-                }
+                const result = await donationCollection.updateOne(
+                    { _id: new ObjectId(id) },
+                    { $set: { status } }
+                );
 
-                const options = {
-                    sort: { createdAt: -1 },
-                };
-
-                // console.log('donation query', req.query, query)
-
-                const donation = await donationCollection.find(query, options).toArray();
-                res.send(donation);
+                res.json({ modified: result.modifiedCount });
             } catch (error) {
                 console.error(error);
-                res.status(500).send({ message: 'Failed to get your donation' });
+                res.status(500).json({ message: 'Failed to update donation status' });
             }
         });
 
-        app.delete('/donation/:id', async (req, res) => {
-            try {
-                const id = req.params.id;
-                console.log(id)
 
-                const result = await donationCollection.deleteOne({ _id: new ObjectId(id) });
-
-                res.send(result);
-            } catch (error) {
-                console.error('Error deleting your Donation:', error);
-                res.status(500).send({ message: 'Failed to delete your donation' });
-            }
-        });
 
         // Connect the client to the server	(optional starting in v4.7)
         // await client.connect();
