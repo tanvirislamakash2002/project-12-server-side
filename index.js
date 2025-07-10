@@ -30,6 +30,53 @@ async function run() {
         const charityRequestsCollection = db.collection('charity-requests');
         const usersCollection = db.collection('users');
 
+        // user authentication
+        app.post('/register-user', async (req, res) => {
+            try {
+                const { name, email, photoURL } = req.body;
+
+                // Create basic user document
+                const newUser = {
+                    name,
+                    email,
+                    photoURL: photoURL || "",
+                    role: 'user', // Default role
+                    createdAt: new Date()
+                };
+
+                // Insert into MongoDB
+                const result = await usersCollection.insertOne(newUser);
+
+                res.status(201).json({
+                    success: true,
+                    userId: result.insertedId
+                });
+
+            } catch (err) {
+                // Handle duplicate email error
+                if (err.code === 11000) {
+                    return res.status(400).json({ error: "Email already exists" });
+                }
+                res.status(500).json({ error: "Database error" });
+            }
+        });
+
+        app.get('/check-user-email', async (req, res) => {
+            const { email } = req.query;
+            if (!email) {
+                return res.status(400).json({ exists: false, message: 'No email provided' });
+            }
+            const user = await usersCollection.findOne({ email });
+            if (user) {
+                res.json({ exists: true });
+            } else {
+                res.json({ exists: false });
+            }
+        });
+
+
+
+
         // Stripe Payment Intent
         app.post('/create-payment-intent', async (req, res) => {
             try {
@@ -46,6 +93,20 @@ async function run() {
                     clientSecret: paymentIntent.client_secret,
                     paymentIntentId: paymentIntent.id // Return ID for reference
                 });
+            } catch (err) {
+                res.status(500).json({ message: err.message });
+            }
+        });
+
+        //transaction history
+        app.get('/charity-request', async (req, res) => {
+            try {
+                const { email, status } = req.query;
+                const query = {};
+                if (email) query.userEmail = email;
+                if (status) query.status = status;
+                const requests = await charityRequestsCollection.find(query).toArray();
+                res.json(requests);
             } catch (err) {
                 res.status(500).json({ message: err.message });
             }
@@ -93,44 +154,44 @@ async function run() {
         });
 
         // Admin: Approve/Reject Charity Request
-       app.patch('/charity-requests/:id', async (req, res) => {
-    try {
-        const { id } = req.params;
-        const { status } = req.body;
+        app.patch('/charity-requests/:id', async (req, res) => {
+            try {
+                const { id } = req.params;
+                const { status } = req.body;
 
-        // Validate status
-        if (!['approved', 'rejected'].includes(status)) {
-            return res.status(400).json({ message: 'Invalid status' });
-        }
+                // Validate status
+                if (!['approved', 'rejected'].includes(status)) {
+                    return res.status(400).json({ message: 'Invalid status' });
+                }
 
-        // 1. Update the request status
-        const result = await charityRequestsCollection.updateOne(
-            { _id: new ObjectId(id) },
-            { $set: { status } }
-        );
+                // 1. Update the request status
+                const result = await charityRequestsCollection.updateOne(
+                    { _id: new ObjectId(id) },
+                    { $set: { status } }
+                );
 
-        // 2. If approved, upgrade user role
-        if (status === 'approved') {
-            const request = await charityRequestsCollection.findOne({ _id: new ObjectId(id) });
-            
-            await usersCollection.updateOne(
-                { email: request.userEmail },
-                { $set: { role: 'charity' } }
-            );
-        }
+                // 2. If approved, upgrade user role
+                if (status === 'approved') {
+                    const request = await charityRequestsCollection.findOne({ _id: new ObjectId(id) });
 
-        res.json({ 
-            success: true,
-            updated: result.modifiedCount
+                    await usersCollection.updateOne(
+                        { email: request.userEmail },
+                        { $set: { role: 'charity' } }
+                    );
+                }
+
+                res.json({
+                    success: true,
+                    updated: result.modifiedCount
+                });
+
+            } catch (err) {
+                res.status(500).json({
+                    success: false,
+                    message: err.message
+                });
+            }
         });
-
-    } catch (err) {
-        res.status(500).json({ 
-            success: false,
-            message: err.message 
-        });
-    }
-});
 
         // Get Charity Requests (for admin dashboard)
         app.get('/charity-requests', async (req, res) => {
