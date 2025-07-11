@@ -25,16 +25,17 @@ const client = new MongoClient(uri, {
 async function run() {
     try {
 
-        const db = client.db('ph-a12-db')
-        const donationCollection = db.collection('donation-collection')
-        const charityRequestsCollection = db.collection('charity-requests');
+        const db = client.db('ph-a12-db');
         const usersCollection = db.collection('users');
+        const donationsCollection = db.collection('donations');
+        const charityRequestsCollection = db.collection('charity-requests');
+        const reviewsCollection = db.collection('reviews')
 
         // donation details 
         app.get('/donation/:id', async (req, res) => {
             try {
                 const { id } = req.params;
-                const donation = await donationCollection.findOne({ _id: new ObjectId(id) });
+                const donation = await donationsCollection.findOne({ _id: new ObjectId(id) });
                 if (!donation) {
                     return res.status(404).json({ message: 'Donation not found' });
                 }
@@ -43,6 +44,112 @@ async function run() {
                 res.status(500).json({ message: err.message });
             }
         });
+
+        // save to favorite
+        app.post('/favorites', async (req, res) => {
+            try {
+                const { userId, donationId } = req.body;
+
+                const newFavorite = {
+                    userId,
+                    donationId,
+                    createdAt: new Date(),
+                };
+
+                await db.collection('favorites').insertOne(newFavorite);
+                res.status(201).json({ message: 'Added to favorites' });
+            } catch (err) {
+                res.status(500).json({ message: err.message });
+            }
+        });
+
+        // request donation
+        app.post('/donation-requests', async (req, res) => {
+            try {
+                const {
+                    donationId,
+                    charityName,
+                    charityEmail,
+                    requestDescription,
+                    pickupTime,
+                    status = 'Pending',
+                } = req.body;
+
+                const newRequest = {
+                    donationId,
+                    charityName,
+                    charityEmail,
+                    requestDescription,
+                    pickupTime,
+                    status,
+                    createdAt: new Date(),
+                };
+
+                await db.collection('donationRequests').insertOne(newRequest);
+                res.status(201).json({ message: 'Request submitted' });
+            } catch (err) {
+                res.status(500).json({ message: err.message });
+            }
+        });
+
+        // confirm pic up 
+        app.patch('/donation-requests/:id/confirm-pickup', async (req, res) => {
+            try {
+                const { id } = req.params;
+
+                const result = await db.collection('donationRequests').updateOne(
+                    { _id: new ObjectId(id) },
+                    { $set: { status: 'Picked Up' } }
+                );
+
+                // Optionally, also update donation status:
+                const request = await db.collection('donationRequests').findOne({ _id: new ObjectId(id) });
+
+                await donationsCollection.updateOne(
+                    { _id: new ObjectId(request.donationId) },
+                    { $set: { status: 'Picked Up' } }
+                );
+
+                res.json({ message: 'Pickup confirmed' });
+            } catch (err) {
+                res.status(500).json({ message: err.message });
+            }
+        });
+
+        // get review
+        app.get('/donation-reviews', async (req, res) => {
+            try {
+                const { donationId } = req.query;
+                const reviews = await db.collection('reviews').find({ donationId }).toArray();
+                res.json(reviews);
+            } catch (err) {
+                res.status(500).json({ message: err.message });
+            }
+        });
+
+        // add review 
+        app.post('/reviews', async (req, res) => {
+            try {
+                const { donationId, reviewerName, description, rating } = req.body;
+
+                const newReview = {
+                    donationId,
+                    reviewerName,
+                    description,
+                    rating,
+                    createdAt: new Date(),
+                };
+
+                await reviewsCollection.insertOne(newReview);
+                res.status(201).json({ message: 'Review added' });
+            } catch (err) {
+                res.status(500).json({ message: err.message });
+            }
+        });
+
+
+
+
 
 
         // user authentication
@@ -56,7 +163,9 @@ async function run() {
                     email,
                     photoURL: photoURL || "",
                     role: 'user', // Default role
-                    createdAt: new Date()
+                    createdAt: new Date(),
+                    createdAtString: new Date().toISOString(),
+                    lastLogin: new Date().toISOString(),
                 };
 
                 // Insert into MongoDB
@@ -174,7 +283,7 @@ async function run() {
         app.post('/add-donation', async (req, res) => {
             try {
                 const newDonation = req.body;
-                const result = await donationCollection.insertOne(newDonation);
+                const result = await donationsCollection.insertOne(newDonation);
                 res.status(201).send(result);
             } catch (error) {
                 console.error(error);
@@ -200,7 +309,7 @@ async function run() {
 
                 // console.log('donation query', req.query, query)
 
-                const donation = await donationCollection.find(query, options).toArray();
+                const donation = await donationsCollection.find(query, options).toArray();
                 res.send(donation);
             } catch (error) {
                 console.error(error);
@@ -213,7 +322,7 @@ async function run() {
                 const id = req.params.id;
                 // console.log(id)
 
-                const result = await donationCollection.deleteOne({ _id: new ObjectId(id) });
+                const result = await donationsCollection.deleteOne({ _id: new ObjectId(id) });
 
                 res.send(result);
             } catch (error) {
@@ -283,7 +392,7 @@ async function run() {
                     return res.status(400).json({ message: 'Invalid status' });
                 }
 
-                const result = await donationCollection.updateOne(
+                const result = await donationsCollection.updateOne(
                     { _id: new ObjectId(id) },
                     { $set: { status } }
                 );
