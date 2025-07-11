@@ -5,12 +5,24 @@ const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
 
 const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 
+const admin = require("firebase-admin");
+
 const port = process.env.PORT || 3000
 const app = express()
 
 //Middleware
 app.use(cors())
 app.use(express.json())
+
+const serviceAccount = require("./firebase-admin-key.json");
+
+admin.initializeApp({
+    credential: admin.credential.cert(serviceAccount)
+});
+
+
+
+
 const uri = process.env.MONGODB_URI;
 
 // Create a MongoClient with a MongoClientOptions object to set the Stable API version
@@ -30,6 +42,28 @@ async function run() {
         const donationsCollection = db.collection('donations');
         const charityRequestsCollection = db.collection('charity-requests');
         const reviewsCollection = db.collection('reviews')
+
+
+        // custom middleware 
+        const verifyFBToken = async (req, res, next) => {
+            const authHeader = req.headers.Authorization;
+            if (!authHeader) {
+                return res.status(401).send({ message: 'unauthorized access' })
+            }
+            const token = authHeader.split(' ')[1]
+            if (!token) {
+                return res.status(401).send({ message: 'unauthorized access' })
+            }
+            // verify the token
+            try {
+                const decoded = await admin.auth().verifyIdToken(token)
+                req.decoded = decoded
+                next()
+            }
+            catch (error) {
+                return res.status(403).send({ message: 'forbidden access' })
+            }            
+        }
 
         // donation details 
         app.get('/donation/:id', async (req, res) => {
@@ -128,7 +162,7 @@ async function run() {
         });
 
         // add review 
-        app.post('/reviews', async (req, res) => {
+        app.post('/donation-reviews', async (req, res) => {
             try {
                 const { donationId, reviewerName, description, rating } = req.body;
 
@@ -291,7 +325,7 @@ async function run() {
             }
         });
 
-        app.get('/donations', async (req, res) => {
+        app.get('/donations', verifyFBToken, async (req, res) => {
             try {
                 const { email, status } = req.query;
                 let query = {}
