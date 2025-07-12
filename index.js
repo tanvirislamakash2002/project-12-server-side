@@ -46,7 +46,7 @@ async function run() {
 
         // custom middleware 
         const verifyFBToken = async (req, res, next) => {
-            const authHeader = req.headers.Authorization;
+            const authHeader = req.headers.authorization;
             if (!authHeader) {
                 return res.status(401).send({ message: 'unauthorized access' })
             }
@@ -62,7 +62,7 @@ async function run() {
             }
             catch (error) {
                 return res.status(403).send({ message: 'forbidden access' })
-            }            
+            }
         }
 
         // donation details 
@@ -257,7 +257,7 @@ async function run() {
         });
 
         //transaction history
-        app.get('/charity-requests', async (req, res) => {
+        app.get('/charity-requests-transactions', async (req, res) => {
             try {
                 const { email, status } = req.query;
                 const query = {};
@@ -406,7 +406,7 @@ async function run() {
         });
 
         // Get Charity Requests (for admin dashboard)
-        app.get('/charity-requests', async (req, res) => {
+        app.get('/charity-requests', verifyFBToken, async (req, res) => {
             try {
                 const { status } = req.query;
                 const query = status ? { status } : {};
@@ -437,6 +437,68 @@ async function run() {
                 res.status(500).json({ message: 'Failed to update donation status' });
             }
         });
+
+        // admin : manage users
+        // GET all users
+        app.get("/users", verifyFBToken, async (req, res) => {
+            try {
+                const users = await usersCollection.find().toArray();
+                res.json(users);
+            } catch (err) {
+                res.status(500).json({ message: err.message });
+            }
+        });
+
+                // GET: Get user role by email
+        app.get('/users/:email/role', async (req, res) => {
+            try {
+                const email = req.params.email;
+
+                if (!email) {
+                    return res.status(400).send({ message: 'Email is required' });
+                }
+
+                const user = await usersCollection.findOne({ email });
+
+                if (!user) {
+                    return res.status(404).send({ message: 'User not found' });
+                }
+
+                res.send({ role: user.role || 'user' });
+            } catch (error) {
+                console.error('Error getting user role:', error);
+                res.status(500).send({ message: 'Failed to get role' });
+            }
+        });
+
+        // PATCH: Update user role
+        app.patch("/users/:id/role", async (req, res) => {
+            try {
+                const { id } = req.params;
+                const { role } = req.body;
+
+                const result = await usersCollection.updateOne(
+                    { _id: new ObjectId(id) },
+                    { $set: { role } }
+                );
+
+                res.json({ modifiedCount: result.modifiedCount });
+            } catch (err) {
+                res.status(500).json({ message: err.message });
+            }
+        });
+
+        // DELETE: Remove user
+        app.delete("/users/:id", async (req, res) => {
+            try {
+                const { id } = req.params;
+                const result = await usersCollection.deleteOne({ _id: new ObjectId(id) });
+                res.json({ deletedCount: result.deletedCount });
+            } catch (err) {
+                res.status(500).json({ message: err.message });
+            }
+        });
+
 
 
 
