@@ -65,6 +65,16 @@ async function run() {
             }
         }
 
+        const verifyAdmin = async (req, res, next) => {
+            const email = req.decoded.email;
+            const query = { email }
+            const user = await usersCollection.findOne(query);
+            if (!user || user.role !== 'admin') {
+                return res.status(403).send({ message: 'forbidden access' })
+            }
+            next();
+        }
+
         // donation details 
         app.get('/donation/:id', async (req, res) => {
             try {
@@ -406,7 +416,7 @@ async function run() {
         });
 
         // Get Charity Requests (for admin dashboard)
-        app.get('/charity-requests', verifyFBToken, async (req, res) => {
+        app.get('/charity-requests', verifyFBToken, verifyAdmin, async (req, res) => {
             try {
                 const { status } = req.query;
                 const query = status ? { status } : {};
@@ -449,7 +459,7 @@ async function run() {
             }
         });
 
-                // GET: Get user role by email
+        // GET: Get user role by email
         app.get('/users/:email/role', async (req, res) => {
             try {
                 const email = req.params.email;
@@ -472,7 +482,7 @@ async function run() {
         });
 
         // PATCH: Update user role
-        app.patch("/users/:id/role", async (req, res) => {
+        app.patch("/users/:id/role", verifyFBToken, verifyAdmin, async (req, res) => {
             try {
                 const { id } = req.params;
                 const { role } = req.body;
