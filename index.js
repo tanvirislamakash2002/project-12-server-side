@@ -1,11 +1,10 @@
 const express = require('express');
 require('dotenv').config()
 const cors = require('cors');
-const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+const { ObjectId } = require('mongodb');
 
-const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
-
-const admin = require("firebase-admin");
+// stripe connection
+const stripe = require('./config/stripe');
 
 const port = process.env.PORT || 3000
 const app = express()
@@ -14,25 +13,19 @@ const app = express()
 app.use(cors())
 app.use(express.json())
 
-const serviceAccount = require("./firebase-admin-key.json");
-
-admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount)
-});
-
+// connect to db 
+const connectDB = require('./config/db');
+const { client } = require('./config/db');
+connectDB();
 
 
+// connect to firebase 
+const admin = require('./config/firebaseAdmin');
 
-const uri = process.env.MONGODB_URI;
 
-// Create a MongoClient with a MongoClientOptions object to set the Stable API version
-const client = new MongoClient(uri, {
-    serverApi: {
-        version: ServerApiVersion.v1,
-        strict: true,
-        deprecationErrors: true,
-    }
-});
+const { registerUser, checkUserEmail } = require('./controllers/authController');
+const donationController = require('./controllers/donationController');
+
 
 async function run() {
     try {
@@ -44,50 +37,23 @@ async function run() {
         const reviewsCollection = db.collection('reviews')
 
 
-        // custom middleware 
-        const verifyFBToken = async (req, res, next) => {
-            const authHeader = req.headers.authorization;
-            if (!authHeader) {
-                return res.status(401).send({ message: 'unauthorized access' })
-            }
-            const token = authHeader.split(' ')[1]
-            if (!token) {
-                return res.status(401).send({ message: 'unauthorized access' })
-            }
-            // verify the token
-            try {
-                const decoded = await admin.auth().verifyIdToken(token)
-                req.decoded = decoded
-                next()
-            }
-            catch (error) {
-                return res.status(403).send({ message: 'forbidden access' })
-            }
-        }
+        // custom middleware --------->
+        // ----------------------------
+        const verifyFBToken = require('./middlewares/verifyFBToken');
 
-        const verifyAdmin = async (req, res, next) => {
-            const email = req.decoded.email;
-            const query = { email }
-            const user = await usersCollection.findOne(query);
-            if (!user || user.role !== 'admin') {
-                return res.status(403).send({ message: 'forbidden access' })
-            }
-            next();
-        }
+        const verifyAdmin = require('./middlewares/verifyAdmin');
 
-        // donation details 
-        app.get('/donation/:id', async (req, res) => {
-            try {
-                const { id } = req.params;
-                const donation = await donationsCollection.findOne({ _id: new ObjectId(id) });
-                if (!donation) {
-                    return res.status(404).json({ message: 'Donation not found' });
-                }
-                res.json(donation);
-            } catch (err) {
-                res.status(500).json({ message: err.message });
-            }
-        });
+        //donation controller ---------->
+        //------------------------------
+        app.get('/donation/:id', donationController.getDonationById);
+        app.post('/add-donation', donationController.addDonation);
+        app.get('/donations', verifyFBToken, donationController.getDonations);
+        app.delete('/donation/:id', donationController.deleteDonation);
+        app.patch('/donations/:id', donationController.updateDonationStatus);
+
+
+
+
 
         // save to favorite
         app.post('/favorites', async (req, res) => {
@@ -192,56 +158,10 @@ async function run() {
         });
 
 
-
-
-
-
-        // user authentication
-        app.post('/register-user', async (req, res) => {
-            try {
-                const { name, email, photoURL } = req.body;
-
-                // Create basic user document
-                const newUser = {
-                    name,
-                    email,
-                    photoURL: photoURL || "",
-                    role: 'user', // Default role
-                    createdAt: new Date(),
-                    createdAtString: new Date().toISOString(),
-                    lastLogin: new Date().toISOString(),
-                };
-
-                // Insert into MongoDB
-                const result = await usersCollection.insertOne(newUser);
-
-                res.status(201).json({
-                    success: true,
-                    userId: result.insertedId
-                });
-
-            } catch (err) {
-                // Handle duplicate email error
-                if (err.code === 11000) {
-                    return res.status(400).json({ error: "Email already exists" });
-                }
-                res.status(500).json({ error: "Database error" });
-            }
-        });
-
-        app.get('/check-user-email', async (req, res) => {
-            const { email } = req.query;
-            if (!email) {
-                return res.status(400).json({ exists: false, message: 'No email provided' });
-            }
-            const user = await usersCollection.findOne({ email });
-            if (user) {
-                res.json({ exists: true });
-            } else {
-                res.json({ exists: false });
-            }
-        });
-
+        // user authentication------->
+        // --------------------------
+        app.post('/register-user', registerUser);
+        app.get('/check-user-email', checkUserEmail);
 
 
 
@@ -323,57 +243,7 @@ async function run() {
         });
 
 
-        // restaurant 
-        app.post('/add-donation', async (req, res) => {
-            try {
-                const newDonation = req.body;
-                const result = await donationsCollection.insertOne(newDonation);
-                res.status(201).send(result);
-            } catch (error) {
-                console.error(error);
-                res.status(500).send({ message: 'Failed to add donation' });
-            }
-        });
 
-        app.get('/donations', verifyFBToken, async (req, res) => {
-            try {
-                const { email, status } = req.query;
-                let query = {}
-                if (email) {
-                    query = { restaurantEmail: email }
-                }
-
-                if (status) {
-                    query.status = status
-                }
-
-                const options = {
-                    sort: { createdAt: -1 },
-                };
-
-                // console.log('donation query', req.query, query)
-
-                const donation = await donationsCollection.find(query, options).toArray();
-                res.send(donation);
-            } catch (error) {
-                console.error(error);
-                res.status(500).send({ message: 'Failed to get your donation' });
-            }
-        });
-
-        app.delete('/donation/:id', async (req, res) => {
-            try {
-                const id = req.params.id;
-                // console.log(id)
-
-                const result = await donationsCollection.deleteOne({ _id: new ObjectId(id) });
-
-                res.send(result);
-            } catch (error) {
-                console.error('Error deleting your Donation:', error);
-                res.status(500).send({ message: 'Failed to delete your donation' });
-            }
-        });
 
         // Admin: Approve/Reject Charity Request
         app.patch('/charity-requests/:id', async (req, res) => {
@@ -427,26 +297,7 @@ async function run() {
             }
         });
 
-        app.patch('/donations/:id', async (req, res) => {
-            try {
-                const { id } = req.params;
-                const { status } = req.body;
 
-                if (!['Verified', 'Rejected'].includes(status)) {
-                    return res.status(400).json({ message: 'Invalid status' });
-                }
-
-                const result = await donationsCollection.updateOne(
-                    { _id: new ObjectId(id) },
-                    { $set: { status } }
-                );
-
-                res.json({ modified: result.modifiedCount });
-            } catch (error) {
-                console.error(error);
-                res.status(500).json({ message: 'Failed to update donation status' });
-            }
-        });
 
         // admin : manage users
         // GET all users
@@ -512,14 +363,10 @@ async function run() {
 
 
 
-        // Connect the client to the server	(optional starting in v4.7)
-        // await client.connect();
-        // Send a ping to confirm a successful connection
-        // await client.db("admin").command({ ping: 1 });
+
         console.log("Pinged your deployment. You successfully connected to MongoDB!");
     } finally {
-        // Ensures that the client will close when you finish/error
-        // await client.close();
+
     }
 }
 run().catch(console.dir);
