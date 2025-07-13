@@ -9,9 +9,31 @@ const stripe = require('./config/stripe');
 const port = process.env.PORT || 3000
 const app = express()
 
+
 //Middleware
 app.use(cors())
 app.use(express.json())
+
+//auth routes
+const authRoutes = require('./routes/authRoutes');
+app.use('/', authRoutes);
+
+// donation routes
+const donationRoutes = require('./routes/donationRoutes');
+app.use('/', donationRoutes);
+
+// users routes
+const userRoutes = require('./routes/userRoutes');
+app.use('/', userRoutes);
+
+// charity routes 
+const charityRoutes = require('./routes/charityRoutes');
+app.use('/', charityRoutes);
+
+// payment routes
+const paymentRoutes = require('./routes/paymentRoutes');
+app.use('/', paymentRoutes);
+
 
 // connect to db 
 const connectDB = require('./config/db');
@@ -21,11 +43,6 @@ connectDB();
 
 // connect to firebase 
 const admin = require('./config/firebaseAdmin');
-
-
-const { registerUser, checkUserEmail } = require('./controllers/authController');
-const donationController = require('./controllers/donationController');
-
 
 async function run() {
     try {
@@ -42,17 +59,6 @@ async function run() {
         const verifyFBToken = require('./middlewares/verifyFBToken');
 
         const verifyAdmin = require('./middlewares/verifyAdmin');
-
-        //donation controller ---------->
-        //------------------------------
-        app.get('/donation/:id', donationController.getDonationById);
-        app.post('/add-donation', donationController.addDonation);
-        app.get('/donations', verifyFBToken, donationController.getDonations);
-        app.delete('/donation/:id', donationController.deleteDonation);
-        app.patch('/donations/:id', donationController.updateDonationStatus);
-
-
-
 
 
         // save to favorite
@@ -158,33 +164,6 @@ async function run() {
         });
 
 
-        // user authentication------->
-        // --------------------------
-        app.post('/register-user', registerUser);
-        app.get('/check-user-email', checkUserEmail);
-
-
-
-        // Stripe Payment Intent
-        app.post('/create-payment-intent', async (req, res) => {
-            try {
-                const { amount } = req.body;
-
-                const paymentIntent = await stripe.paymentIntents.create({
-                    amount,
-                    currency: 'usd', // Must specify currency
-                    payment_method_types: ['card'], // Explicitly declare
-                    metadata: req.body.metadata
-                });
-
-                res.json({
-                    clientSecret: paymentIntent.client_secret,
-                    paymentIntentId: paymentIntent.id // Return ID for reference
-                });
-            } catch (err) {
-                res.status(500).json({ message: err.message });
-            }
-        });
 
         //transaction history
         app.get('/charity-requests-transactions', async (req, res) => {
@@ -199,168 +178,6 @@ async function run() {
                 res.status(500).json({ message: err.message });
             }
         });
-
-        // Handle Charity Role Request Payment
-        app.post('/charity-request', async (req, res) => {
-            try {
-                const { paymentId, userEmail, organizationName, missionStatement } = req.body;
-
-                // Check if user already has a pending/approved request
-                const existingRequest = await charityRequestsCollection.findOne({
-                    userEmail,
-                    status: { $in: ['pending', 'approved'] }
-                });
-
-                if (existingRequest) {
-                    return res.status(400).json({
-                        message: 'You already have a pending or approved request'
-                    });
-                }
-
-                // Create new request
-                const newRequest = {
-                    userEmail,
-                    organizationName,
-                    missionStatement,
-                    paymentId,
-                    amount: 25, // Fixed $25 fee
-                    status: 'pending',
-                    createdAtString: new Date().toISOString(),
-                    createdAt: new Date()
-                };
-
-                // Save to database
-                const result = await charityRequestsCollection.insertOne(newRequest);
-
-                res.status(201).json({
-                    success: true,
-                    requestId: result.insertedId
-                });
-
-            } catch (err) {
-                res.status(500).json({ message: err.message });
-            }
-        });
-
-
-
-
-        // Admin: Approve/Reject Charity Request
-        app.patch('/charity-requests/:id', async (req, res) => {
-            try {
-                const { id } = req.params;
-                const { status } = req.body;
-
-                // Validate status
-                if (!['approved', 'rejected'].includes(status)) {
-                    return res.status(400).json({ message: 'Invalid status' });
-                }
-
-                // 1. Update the request status
-                const result = await charityRequestsCollection.updateOne(
-                    { _id: new ObjectId(id) },
-                    { $set: { status } }
-                );
-
-                // 2. If approved, upgrade user role
-                if (status === 'approved') {
-                    const request = await charityRequestsCollection.findOne({ _id: new ObjectId(id) });
-
-                    await usersCollection.updateOne(
-                        { email: request.userEmail },
-                        { $set: { role: 'charity' } }
-                    );
-                }
-
-                res.json({
-                    success: true,
-                    updated: result.modifiedCount
-                });
-
-            } catch (err) {
-                res.status(500).json({
-                    success: false,
-                    message: err.message
-                });
-            }
-        });
-
-        // Get Charity Requests (for admin dashboard)
-        app.get('/charity-requests', verifyFBToken, verifyAdmin, async (req, res) => {
-            try {
-                const { status } = req.query;
-                const query = status ? { status } : {};
-                const requests = await charityRequestsCollection.find(query).toArray();
-                res.json(requests);
-            } catch (err) {
-                res.status(500).json({ message: err.message });
-            }
-        });
-
-
-
-        // admin : manage users
-        // GET all users
-        app.get("/users", verifyFBToken, async (req, res) => {
-            try {
-                const users = await usersCollection.find().toArray();
-                res.json(users);
-            } catch (err) {
-                res.status(500).json({ message: err.message });
-            }
-        });
-
-        // GET: Get user role by email
-        app.get('/users/:email/role', async (req, res) => {
-            try {
-                const email = req.params.email;
-
-                if (!email) {
-                    return res.status(400).send({ message: 'Email is required' });
-                }
-
-                const user = await usersCollection.findOne({ email });
-
-                if (!user) {
-                    return res.status(404).send({ message: 'User not found' });
-                }
-
-                res.send({ role: user.role || 'user' });
-            } catch (error) {
-                console.error('Error getting user role:', error);
-                res.status(500).send({ message: 'Failed to get role' });
-            }
-        });
-
-        // PATCH: Update user role
-        app.patch("/users/:id/role", verifyFBToken, verifyAdmin, async (req, res) => {
-            try {
-                const { id } = req.params;
-                const { role } = req.body;
-
-                const result = await usersCollection.updateOne(
-                    { _id: new ObjectId(id) },
-                    { $set: { role } }
-                );
-
-                res.json({ modifiedCount: result.modifiedCount });
-            } catch (err) {
-                res.status(500).json({ message: err.message });
-            }
-        });
-
-        // DELETE: Remove user
-        app.delete("/users/:id", async (req, res) => {
-            try {
-                const { id } = req.params;
-                const result = await usersCollection.deleteOne({ _id: new ObjectId(id) });
-                res.json({ deletedCount: result.deletedCount });
-            } catch (err) {
-                res.status(500).json({ message: err.message });
-            }
-        });
-
-
 
 
 
