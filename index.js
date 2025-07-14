@@ -34,6 +34,10 @@ app.use('/', charityRoutes);
 const paymentRoutes = require('./routes/paymentRoutes');
 app.use('/', paymentRoutes);
 
+// reviews routes
+const reviewRoutes = require('./routes/reviewRoutes');
+app.use('/', reviewRoutes);
+
 
 // connect to db 
 const connectDB = require('./config/db');
@@ -64,10 +68,10 @@ async function run() {
         // save to favorite
         app.post('/favorites', async (req, res) => {
             try {
-                const { userId, donationId } = req.body;
+                const { userEmail, donationId } = req.body;
 
                 const newFavorite = {
-                    userId,
+                    userEmail,
                     donationId,
                     createdAt: new Date(),
                 };
@@ -131,38 +135,6 @@ async function run() {
                 res.status(500).json({ message: err.message });
             }
         });
-
-        // get review
-        app.get('/donation-reviews', async (req, res) => {
-            try {
-                const { donationId } = req.query;
-                const reviews = await db.collection('reviews').find({ donationId }).toArray();
-                res.json(reviews);
-            } catch (err) {
-                res.status(500).json({ message: err.message });
-            }
-        });
-
-        // add review 
-        app.post('/donation-reviews', async (req, res) => {
-            try {
-                const { donationId, reviewerName, description, rating } = req.body;
-
-                const newReview = {
-                    donationId,
-                    reviewerName,
-                    description,
-                    rating,
-                    createdAt: new Date(),
-                };
-
-                await reviewsCollection.insertOne(newReview);
-                res.status(201).json({ message: 'Review added' });
-            } catch (err) {
-                res.status(500).json({ message: err.message });
-            }
-        });
-
 
 
         //transaction history
