@@ -38,6 +38,11 @@ app.use('/', paymentRoutes);
 const reviewRoutes = require('./routes/reviewRoutes');
 app.use('/', reviewRoutes);
 
+// save to favorite routes
+const favoriteRoutes = require('./routes/favoriteRoutes');
+app.use('/', favoriteRoutes);
+
+
 
 // connect to db 
 const connectDB = require('./config/db');
@@ -65,23 +70,7 @@ async function run() {
         const verifyAdmin = require('./middlewares/verifyAdmin');
 
 
-        // save to favorite
-        app.post('/favorites', async (req, res) => {
-            try {
-                const { userEmail, donationId } = req.body;
 
-                const newFavorite = {
-                    userEmail,
-                    donationId,
-                    createdAt: new Date(),
-                };
-
-                await db.collection('favorites').insertOne(newFavorite);
-                res.status(201).json({ message: 'Added to favorites' });
-            } catch (err) {
-                res.status(500).json({ message: err.message });
-            }
-        });
 
         // request donation
         app.post('/donation-requests', async (req, res) => {
@@ -96,7 +85,7 @@ async function run() {
                 } = req.body;
 
                 const newRequest = {
-                    donationId,
+                    donationId: new ObjectId(donationId),
                     charityName,
                     charityEmail,
                     requestDescription,
