@@ -42,7 +42,9 @@ app.use('/', reviewRoutes);
 const favoriteRoutes = require('./routes/favoriteRoutes');
 app.use('/', favoriteRoutes);
 
-
+// donation request
+const donationRequestRoutes = require('./routes/donationRequestRoutes');
+app.use('/', donationRequestRoutes);
 
 // connect to db 
 const connectDB = require('./config/db');
@@ -73,33 +75,72 @@ async function run() {
 
 
         // request donation
-        app.post('/donation-requests', async (req, res) => {
-            try {
-                const {
-                    donationId,
-                    charityName,
-                    charityEmail,
-                    requestDescription,
-                    pickupTime,
-                    status = 'Pending',
-                } = req.body;
 
-                const newRequest = {
-                    donationId: new ObjectId(donationId),
-                    charityName,
-                    charityEmail,
-                    requestDescription,
-                    pickupTime,
-                    status,
-                    createdAt: new Date(),
-                };
+        // ✅ POST: Create donation request (no duplicates allowed)
+        // ✅ Check if charity already requested a specific donation
 
-                await db.collection('donationRequests').insertOne(newRequest);
-                res.status(201).json({ message: 'Request submitted' });
-            } catch (err) {
-                res.status(500).json({ message: err.message });
-            }
-        });
+// app.get('/donation-requests/check', async (req, res) => {
+//   const { donationId, charityEmail } = req.query;
+
+//   if (!donationId || !charityEmail) {
+//     return res.status(400).json({ message: 'Missing donationId or charityEmail' });
+//   }
+
+//   const existingRequest = await db.collection('donationRequests').findOne({
+//     donationId: new ObjectId(donationId),
+//     charityEmail
+//   });
+
+//   res.json({ hasRequested: !!existingRequest });
+// });
+
+
+// app.post('/donation-requests', async (req, res) => {
+//   try {
+//     const {
+//       donationId,
+//       charityName,
+//       charityEmail,
+//       requestDescription,
+//       pickupTime,
+//       status = 'Pending',
+//     } = req.body;
+
+    // 🟢 Always store as ObjectId
+    // const donationObjectId = new ObjectId(donationId);
+
+    // ✅ 1️⃣ Check if a request already exists for this donationId + charityEmail
+    // const existingRequest = await db.collection('donationRequests').findOne({
+    //   donationId: donationObjectId,
+    //   charityEmail,
+    // });
+
+    // if (existingRequest) {
+    //   return res.status(400).json({ 
+    //     message: 'You have already requested this donation!' 
+    //   });
+    // }
+
+    // ✅ 2️⃣ If not, insert the new request
+//     const newRequest = {
+//       donationId: donationObjectId,
+//       charityName,
+//       charityEmail,
+//       requestDescription,
+//       pickupTime,
+//       status,
+//       createdAt: new Date(),
+//     };
+
+//     await db.collection('donationRequests').insertOne(newRequest);
+
+//     res.status(201).json({ message: 'Request submitted' });
+
+//   } catch (err) {
+//     res.status(500).json({ message: err.message });
+//   }
+// });
+
 
         // confirm pic up 
         app.patch('/donation-requests/:id/confirm-pickup', async (req, res) => {
