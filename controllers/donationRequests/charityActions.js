@@ -1,0 +1,90 @@
+const { ObjectId } = require('mongodb');
+const { client } = require('../../config/db');
+const db = client.db('ph-a12-db');
+
+exports.getMyRequests = async (req, res) => {
+  const { charityEmail } = req.query;
+
+  if (!charityEmail) {
+    return res.status(400).json({ message: 'Missing charityEmail' });
+  }
+
+  const requests = await db.collection('donationRequests').aggregate([
+    { $match: { charityEmail } },
+    {
+      $lookup: {
+        from: 'donations',
+        localField: 'donationId',
+        foreignField: '_id',
+        as: 'donation',
+      },
+    },
+    { $unwind: '$donation' },
+    {
+      $project: {
+        _id: 1,
+        status: 1,
+        requestDescription: 1,
+        pickupTime: 1,
+        createdAt: 1,
+        donationTitle: '$donation.title',
+        restaurantName: '$donation.restaurantName',
+        foodType: '$donation.foodType',
+        quantity: '$donation.quantity',
+      },
+    },
+  ]).toArray();
+
+  res.json(requests);
+};
+
+exports.getMyPickups = async (req, res) => {
+  const { charityEmail } = req.query;
+
+  if (!charityEmail) {
+    return res.status(400).json({ message: 'Missing charityEmail' });
+  }
+
+  const pickups = await db.collection('donationRequests').aggregate([
+    { $match: { charityEmail, status: 'Accepted' } },
+    {
+      $lookup: {
+        from: 'donations',
+        localField: 'donationId',
+        foreignField: '_id',
+        as: 'donation',
+      },
+    },
+    { $unwind: '$donation' },
+    {
+      $project: {
+        _id: 1,
+        pickupTime: 1,
+        status: 1,
+        donationTitle: '$donation.title',
+        restaurantName: '$donation.restaurantName',
+        location: '$donation.location',
+        foodType: '$donation.foodType',
+        quantity: '$donation.quantity',
+      },
+    },
+  ]).toArray();
+
+  res.json(pickups);
+};
+
+exports.cancelRequest = async (req, res) => {
+  const { id } = req.params;
+
+  const request = await db.collection('donationRequests').findOne({ _id: new ObjectId(id) });
+
+  if (!request) return res.status(404).json({ message: 'Request not found' });
+
+  if (request.status !== 'Pending') {
+    return res.status(400).json({ message: 'Only pending requests can be cancelled' });
+  }
+
+  await db.collection('donationRequests').deleteOne({ _id: new ObjectId(id) });
+
+  res.json({ message: 'Request cancelled' });
+};

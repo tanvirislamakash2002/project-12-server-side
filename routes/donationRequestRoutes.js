@@ -1,21 +1,26 @@
-// routes/donationRequestRoutes.js
 const express = require('express');
 const router = express.Router();
-const donationRequestController = require('../controllers/donationRequestController');
 
-// check if already requested
-router.get('/donation-requests/check', donationRequestController.checkRequest);
+const checkAndCreate = require('../controllers/donationRequests/checkAndCreate');
+const pickupActions = require('../controllers/donationRequests/pickupActions');
+const restaurantActions = require('../controllers/donationRequests/restaurantActions');
+const charityActions = require('../controllers/donationRequests/charityActions');
 
-// create new request
-router.post('/donation-requests', donationRequestController.createRequest);
+// Check & create
+router.get('/donation-requests/check', checkAndCreate.checkRequest);
+router.post('/donation-requests', checkAndCreate.createRequest);
 
-// confirm pickup
-router.patch('/donation-requests/:id/confirm-pickup', donationRequestController.confirmPickup);
+// Pickup
+router.patch('/donation-requests/:id/confirm-pickup', pickupActions.confirmPickup);
 
-// get my requests
-router.get('/donation-requests', donationRequestController.getMyRequests);
+// Restaurant
+router.get('/donation-requests', restaurantActions.getRequestsForRestaurant);
+router.patch('/donation-requests/:id/accept', restaurantActions.acceptRequest);
+router.patch('/donation-requests/:id/reject', restaurantActions.rejectRequest);
 
-// cancel my requests
-router.delete('/donation-requests/:id', donationRequestController.cancelRequest);
+// Charity
+router.get('/donation-requests/my', charityActions.getMyRequests);
+router.get('/donation-requests/pickups', charityActions.getMyPickups);
+router.delete('/donation-requests/:id', charityActions.cancelRequest);
 
 module.exports = router;
