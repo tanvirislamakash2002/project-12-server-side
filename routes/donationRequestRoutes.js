@@ -22,5 +22,7 @@ router.patch('/donation-requests/:id/reject', restaurantActions.rejectRequest);
 router.get('/donation-requests/my', charityActions.getMyRequests);
 router.get('/donation-requests/pickups', charityActions.getMyPickups);
 router.delete('/donation-requests/:id', charityActions.cancelRequest);
+router.get('/donation-requests/received', charityActions.getReceivedDonations);
+
 
 module.exports = router;

@@ -1,6 +1,7 @@
 const { ObjectId } = require('mongodb');
 const { client } = require('../../config/db');
 const db = client.db('ph-a12-db');
+const donationRequestsCollection = db.collection('donationRequests')
 
 exports.getMyRequests = async (req, res) => {
   const { charityEmail } = req.query;
@@ -88,3 +89,47 @@ exports.cancelRequest = async (req, res) => {
 
   res.json({ message: 'Request cancelled' });
 };
+
+// received donation 
+exports.getReceivedDonations = async (req, res) => {
+  const { charityEmail } = req.query;
+  if (!charityEmail) {
+    return res.status(400).json({ message: 'Missing charityEmail' });
+  }
+
+  try {
+const received = await donationRequestsCollection.aggregate([
+  { $match: { charityEmail, status: 'Picked Up' } },
+  {
+    $lookup: {
+      from: 'donations',
+      localField: 'donationId',
+      foreignField: '_id',
+      as: 'donation'
+    }
+  },
+  {
+    $unwind: {
+      path: '$donation',
+      preserveNullAndEmptyArrays: false // or true for debugging
+    }
+  },
+  {
+    $project: {
+      _id: 1,
+      pickupTime: 1,
+      donationTitle: '$donation.title',
+      restaurantName: '$donation.restaurantName',
+      foodType: '$donation.foodType',
+      quantity: '$donation.quantity'
+    }
+  }
+]).toArray();
+
+
+    res.json(received);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
