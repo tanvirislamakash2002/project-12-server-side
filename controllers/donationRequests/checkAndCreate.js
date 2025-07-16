@@ -2,6 +2,8 @@ const { ObjectId } = require('mongodb');
 const { client } = require('../../config/db');
 const db = client.db('ph-a12-db');
 const donationRequestsCollection = db.collection('donationRequests');
+const donationsCollection = db.collection('donations');
+const usersCollection = db.collection('users');
 
 exports.checkRequest = async (req, res) => {
   const { donationId, charityEmail } = req.query;
@@ -52,6 +54,41 @@ exports.createRequest = async (req, res) => {
 
     await donationRequestsCollection.insertOne(newRequest);
     res.status(201).json({ message: 'Request submitted' });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+// GET latest 3 donation requests with joined info
+exports.getLatestDonationRequests = async (req, res) => {
+  try {
+    const requests = await donationRequestsCollection
+      .find({})
+      .sort({ createdAt: -1 })
+      .limit(3)
+      .toArray();
+
+    // Enrich each with donation title + charity photo
+    const enriched = await Promise.all(
+      requests.map(async (reqItem) => {
+        const donation = await donationsCollection.findOne({
+          _id: reqItem.donationId,
+        });
+
+        const charityUser = await usersCollection.findOne({
+          email: reqItem.charityEmail,
+        });
+
+        return {
+          charityName: reqItem.charityName || charityUser?.name || 'Unknown Charity',
+          charityImage: charityUser?.photoURL || null,
+          requestDescription: reqItem.requestDescription,
+          foodDonationTitle: donation?.title || 'N/A',
+        };
+      })
+    );
+
+    res.json(enriched);
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

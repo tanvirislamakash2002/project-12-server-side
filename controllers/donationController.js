@@ -105,10 +105,134 @@ const updateDonationStatus = async (req, res) => {
   }
 };
 
+// featured donation functions 
+
+// GET featured donations
+const getFeaturedDonations = async (req, res) => {
+  try {
+    const db = client.db('ph-a12-db');
+    const donations = db.collection('donations');
+    const featured = await donations.find({ status: 'Verified', featured: true }).limit(4).toArray();
+    res.json(featured);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+// PATCH: Mark a donation as featured
+const markDonationFeatured = async (req, res) => {
+  const { id } = req.params;
+  const { featured } = req.body;
+  try {
+    const db = client.db('ph-a12-db');
+    const donations = db.collection('donations');
+    const result = await donations.updateOne(
+      { _id: new ObjectId(id) },
+      { $set: { featured: !!featured } }
+    );
+    res.json({ modifiedCount: result.modifiedCount });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+
+// GET latest 3 donation requests with joined info
+const getLatestDonationRequests = async (req, res) => {
+  try {
+    const db = client.db('ph-a12-db');
+    const donationRequests = db.collection('donation-requests');
+    const donations = db.collection('donations');
+    const users = db.collection('users');
+
+    // Find latest 3 requests sorted by createdAt
+    const requests = await donationRequests
+      .find({})
+      .sort({ createdAt: -1 })
+      .limit(3)
+      .toArray();
+
+    // Enrich with donation title & charity name/photo
+    const enriched = await Promise.all(
+      requests.map(async (req) => {
+        const donation = await donations.findOne({ _id: new ObjectId(req.donationId) });
+        const user = await users.findOne({ email: req.charityEmail });
+
+        return {
+          requestDescription: req.description || '',
+          foodDonationTitle: donation?.title || 'N/A',
+          charityName: user?.name || req.charityName || 'Unknown Charity',
+          charityImage: user?.photoURL || null,
+        };
+      })
+    );
+
+    res.json(enriched);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
+// GET top contributors (restaurants)
+const getTopRestaurants = async (req, res) => {
+  try {
+    const db = client.db('ph-a12-db');
+    const donationsCollection = db.collection('donations');
+
+    const pipeline = [
+      { $match: { status: 'Picked Up' } },
+      {
+        $group: {
+          _id: '$restaurantEmail',
+          restaurantName: { $first: '$restaurantName' },
+          location: { $first: '$location' },
+          totalDonations: { $sum: 1 },
+          totalQuantity: {
+            $sum: {
+              $toDouble: '$quantity'
+            }
+          },
+        },
+      },
+      // Join with users collection
+      {
+        $lookup: {
+          from: 'users',
+          localField: '_id',
+          foreignField: 'email',
+          as: 'userInfo'
+        }
+      },
+      {
+        $addFields: {
+          logo: { $arrayElemAt: ['$userInfo.photoURL', 0] }
+        }
+      },
+      { $project: { userInfo: 0 } },
+      { $sort: { totalDonations: -1 } },
+      { $limit: 3 },
+    ];
+
+    const topRestaurants = await donationsCollection.aggregate(pipeline).toArray();
+
+    res.json(topRestaurants);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: err.message });
+  }
+};
+
+
+
+
 module.exports = {
   getDonationById,
   addDonation,
   getDonations,
   deleteDonation,
   updateDonationStatus,
+  getFeaturedDonations, 
+  markDonationFeatured,
+  getLatestDonationRequests,
+  getTopRestaurants
 };

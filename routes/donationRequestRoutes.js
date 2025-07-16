@@ -9,6 +9,7 @@ const adminActions = require('../controllers/donationRequests/adminActions');
 // Check & create
 router.get('/donation-requests/check', checkAndCreate.checkRequest);
 router.post('/donation-requests', checkAndCreate.createRequest);
+router.get('/donation-requests/latest', checkAndCreate.getLatestDonationRequests);
 
 // Pickup
 router.patch('/donation-requests/:id/confirm-pickup', pickupActions.confirmPickup);
