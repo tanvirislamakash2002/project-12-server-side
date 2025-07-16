@@ -1,11 +1,16 @@
 const express = require('express');
 require('dotenv').config()
 const cors = require('cors');
-const { ObjectId } = require('mongodb');
 
 // stripe connection
 const stripe = require('./config/stripe');
 
+// connect to firebase 
+// const admin = require('./config/firebaseAdmin');
+
+// connect to db 
+const connectDB = require('./config/db');
+// const { client } = require('./config/db');
 const port = process.env.PORT || 3000
 const app = express()
 
@@ -46,47 +51,16 @@ app.use('/', favoriteRoutes);
 const donationRequestRoutes = require('./routes/donationRequestRoutes');
 app.use('/', donationRequestRoutes);
 
-// connect to db 
-const connectDB = require('./config/db');
-const { client } = require('./config/db');
+// transaction routes
+const transactionRoutes = require('./routes/transactionRoutes');
+app.use('/', transactionRoutes);
+
+
+
+// connect Db 
 connectDB();
 
 
-// connect to firebase 
-const admin = require('./config/firebaseAdmin');
-
-async function run() {
-    try {
-
-        const db = client.db('ph-a12-db');
-        const usersCollection = db.collection('users');
-        const donationsCollection = db.collection('donations');
-        const charityRequestsCollection = db.collection('charity-requests');
-        const reviewsCollection = db.collection('reviews')
-
-
-        //transaction history
-        app.get('/charity-requests-transactions', async (req, res) => {
-            try {
-                const { email, status } = req.query;
-                const query = {};
-                if (email) query.userEmail = email;
-                if (status) query.status = status;
-                const requests = await charityRequestsCollection.find(query).toArray();
-                res.json(requests);
-            } catch (err) {
-                res.status(500).json({ message: err.message });
-            }
-        });
-
-
-
-        console.log("Pinged your deployment. You successfully connected to MongoDB!");
-    } finally {
-
-    }
-}
-run().catch(console.dir);
 app.get('/', (req, res) => {
     res.send('ph a12 server is ok!')
 })

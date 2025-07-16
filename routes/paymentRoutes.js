@@ -7,4 +7,5 @@ const { createPaymentIntent } = require('../controllers/paymentController');
 // Payment intent route
 router.post('/create-payment-intent', createPaymentIntent);
 
+
 module.exports = router;
