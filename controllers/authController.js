@@ -1,5 +1,32 @@
 const { client } = require('../config/db');
 
+const loginUser = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({ message: 'Email is required' });
+    }
+
+    const db = client.db('ph-a12-db');
+    const usersCollection = db.collection('users');
+
+    // Update last login time:
+    const result = await usersCollection.updateOne(
+      { email },
+      { $set: { lastLogin: new Date().toISOString() } }
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    res.json({ message: 'Login recorded', email });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+};
+
 const registerUser = async (req, res) => {
   try {
     const { name, email, photoURL } = req.body;
@@ -53,5 +80,6 @@ const checkUserEmail = async (req, res) => {
 
 module.exports = {
   registerUser,
-  checkUserEmail
+  checkUserEmail,
+  loginUser,
 };

@@ -65,31 +65,6 @@ async function run() {
         const reviewsCollection = db.collection('reviews')
 
 
-        // confirm pic up 
-        app.patch('/donation-requests/:id/confirm-pickup', async (req, res) => {
-            try {
-                const { id } = req.params;
-
-                const result = await db.collection('donationRequests').updateOne(
-                    { _id: new ObjectId(id) },
-                    { $set: { status: 'Picked Up' } }
-                );
-
-                // Optionally, also update donation status:
-                const request = await db.collection('donationRequests').findOne({ _id: new ObjectId(id) });
-
-                await donationsCollection.updateOne(
-                    { _id: new ObjectId(request.donationId) },
-                    { $set: { status: 'Picked Up' } }
-                );
-
-                res.json({ message: 'Pickup confirmed' });
-            } catch (err) {
-                res.status(500).json({ message: err.message });
-            }
-        });
-
-
         //transaction history
         app.get('/charity-requests-transactions', async (req, res) => {
             try {
