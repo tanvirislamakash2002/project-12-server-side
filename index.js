@@ -54,6 +54,9 @@ app.use('/', donationRequestRoutes);
 // transaction routes
 const transactionRoutes = require('./routes/transactionRoutes');
 app.use('/', transactionRoutes);
+// restaurant routes
+const restaurantRoutes = require('./routes/restaurantRoutes');
+app.use('/', restaurantRoutes);
 
 
 

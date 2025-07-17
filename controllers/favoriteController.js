@@ -6,26 +6,44 @@ const db = client.db('ph-a12-db');
 const toggleFavorite = async (req, res) => {
   try {
     const { userEmail, donationId } = req.body;
-    const existing = await db.collection('favorites').findOne({ userEmail, donationId });
+
+    // Validate ObjectId
+    if (!ObjectId.isValid(donationId)) {
+      return res.status(400).json({ message: 'Invalid donation ID' });
+    }
+
+    const _donationId = new ObjectId(donationId);
+
+    // ✅ Use ObjectId here too
+    const existing = await db.collection('favorites').findOne({ userEmail, donationId: _donationId });
 
     if (existing) {
       await db.collection('favorites').deleteOne({ _id: existing._id });
       return res.json({ message: 'Removed from favorites', isFavorite: false });
     } else {
-      const newFavorite = { userEmail, donationId: new ObjectId(donationId), createdAt: new Date() };
+      const newFavorite = {
+        userEmail,
+        donationId: _donationId,
+        createdAt: new Date(),
+      };
       await db.collection('favorites').insertOne(newFavorite);
       return res.json({ message: 'Added to favorites', isFavorite: true });
     }
   } catch (err) {
+    console.error('Toggle error:', err.message);
     res.status(500).json({ message: err.message });
   }
 };
+
 
 // Check (already works)
 const checkFavorite = async (req, res) => {
   try {
     const { userEmail, donationId } = req.query;
-    const favorite = await db.collection('favorites').findOne({ userEmail, donationId });
+    const favorite = await db.collection('favorites').findOne({ 
+      userEmail, 
+      donationId: new ObjectId(donationId) 
+    });
     res.json({ isFavorite: !!favorite });
   } catch (err) {
     res.status(500).json({ message: err.message });
