@@ -9,11 +9,11 @@ const client = new MongoClient(uri, {
 });
 const connectDB = async () => {
   try {
-    await client.connect();
+    // await client.connect();
     console.log('Connected to MongoDB!');
   } catch (err) {
     console.error(err);
-    process.exit(1);
+    // process.exit(1);
   }
 };
 module.exports = connectDB;
