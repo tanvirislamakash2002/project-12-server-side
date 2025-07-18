@@ -13,6 +13,9 @@ const verifyAdmin = require('../middlewares/verifyAdmin');
 // Add new donation
 router.post('/add-donation', donationController.addDonation);
 
+// PATCH: Update a donation by ID
+router.patch('/donation/:id', donationController.updateDonation);
+
 // Get all donations (protected)
 router.get('/donations', verifyFBToken, donationController.getDonations);
 

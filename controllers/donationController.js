@@ -38,10 +38,40 @@ const addDonation = async (req, res) => {
   }
 };
 
+// PATCH a donation by ID
+const updateDonation = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const updatedData = req.body;
+
+    const db = client.db('ph-a12-db');
+    const donationsCollection = db.collection('donations');
+
+    const result = await donationsCollection.updateOne(
+      { _id: new ObjectId(id) },
+      { $set: updatedData }
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).json({ message: 'Donation not found.' });
+    }
+
+    // Even if no fields are "modified", we consider it successful if matched
+    res.status(200).json({
+      message: result.modifiedCount ? 'Donation updated.' : 'No fields changed.',
+      modified: result.modifiedCount > 0,
+    });
+  } catch (err) {
+    console.error('Error updating donation:', err);
+    res.status(500).json({ message: 'Update failed.' });
+  }
+};
+
+
 // GET all donations with optional query (email, status)
 const getDonations = async (req, res) => {
   try {
-    const { email, status } = req.query;
+    const { email, status, location, sortBy } = req.query;
 
     const db = client.db('ph-a12-db');
     const donationsCollection = db.collection('donations');
@@ -49,10 +79,15 @@ const getDonations = async (req, res) => {
     let query = {};
     if (email) query.restaurantEmail = email;
     if (status) query.status = status;
+    if (location) query.location = { $regex: location, $options: 'i' };
+
+    let sortQuery = { createdAt: -1 }; // default sort
+    if (sortBy === 'quantity') sortQuery = { quantity: -1 };
+    if (sortBy === 'pickupTime') sortQuery = { pickupTime: 1 };
 
     const donations = await donationsCollection
       .find(query)
-      .sort({ createdAt: -1 })
+      .sort(sortQuery)
       .toArray();
 
     res.json(donations);
@@ -60,6 +95,7 @@ const getDonations = async (req, res) => {
     res.status(500).json({ message: err.message });
   }
 };
+
 
 // DELETE a donation by ID
 const deleteDonation = async (req, res) => {
@@ -228,6 +264,7 @@ const getTopRestaurants = async (req, res) => {
 module.exports = {
   getDonationById,
   addDonation,
+  updateDonation,
   getDonations,
   deleteDonation,
   updateDonationStatus,
