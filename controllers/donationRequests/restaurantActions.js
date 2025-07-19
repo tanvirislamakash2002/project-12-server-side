@@ -42,34 +42,36 @@ exports.getRequestsForRestaurant = async (req, res) => {
 exports.acceptRequest = async (req, res) => {
   const { id } = req.params;
 
-  // Validate ObjectId
   if (!ObjectId.isValid(id)) {
     return res.status(400).json({ message: 'Invalid request ID' });
   }
 
-  // Try to accept the request
-  const request = await db.collection('donationRequests').findOneAndUpdate(
-    { _id: new ObjectId(id) },
-    { $set: { status: 'Accepted' } },
-    { returnDocument: 'after' } // Make sure you get the updated document
-  );
+  const objectId = new ObjectId(id);
 
-  // Check if request exists
-  if (!request.value) {
+  const request = await db.collection('donationRequests').findOne({ _id: objectId });
+  
+  if (!request) {
     return res.status(404).json({ message: 'Request not found' });
   }
 
   // Reject all other requests for the same donation
   await db.collection('donationRequests').updateMany(
     {
-      donationId: request.value.donationId,
-      _id: { $ne: request.value._id }
+      donationId: new ObjectId(request.donationId),
+      _id: { $ne: request._id }
     },
     { $set: { status: 'Rejected' } }
   );
 
+  // Update current request status to Accepted
+  await db.collection('donationRequests').updateOne(
+    { _id: request._id },
+    { $set: { status: 'Accepted' } }
+  );
+
   res.json({ message: 'Request accepted and others rejected.' });
 };
+
 
 
 exports.rejectRequest = async (req, res) => {

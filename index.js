@@ -5,12 +5,8 @@ const cors = require('cors');
 // stripe connection
 const stripe = require('./config/stripe');
 
-// connect to firebase 
-// const admin = require('./config/firebaseAdmin');
-
 // connect to db 
 const connectDB = require('./config/db');
-// const { client } = require('./config/db');
 const port = process.env.PORT || 3000
 const app = express()
 
