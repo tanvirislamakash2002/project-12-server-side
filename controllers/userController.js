@@ -75,7 +75,7 @@ const updateUserRole = async (req, res) => {
 // DELETE user
 const deleteUser = async (req, res) => {
   const { id } = req.params;
-
+console.log(id)
   try {
     const db = client.db('ph-a12-db');
     const usersCollection = db.collection('users');
