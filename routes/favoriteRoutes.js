@@ -8,16 +8,20 @@ const {
   deleteFavorite,
 } = require('../controllers/favoriteController');
 
+// Import middlewares
+const verifyJWT = require('../middlewares/verifyJWT');
+const verifyAdmin = require('../middlewares/verifyAdmin');
+
 // Toggle
-router.post('/favorites/toggle', toggleFavorite);
+router.post('/favorites/toggle',verifyJWT, toggleFavorite);
 
 // Check
-router.get('/favorites/check', checkFavorite);
+router.get('/favorites/check',verifyJWT, checkFavorite);
 
-// ✅ New: Get all favorites
-router.get('/favorites', getFavorites);
+// Get all favorites
+router.get('/favorites', verifyJWT, getFavorites);
 
-// ✅ New: Delete one favorite by ID
-router.delete('/favorites/:id', deleteFavorite);
+// Delete one favorite by ID
+router.delete('/favorites/:id', verifyJWT, deleteFavorite);
 
 module.exports = router;

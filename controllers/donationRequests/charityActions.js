@@ -116,7 +116,7 @@ const received = await donationRequestsCollection.aggregate([
   },
   {
     $project: {
-      donationId: 1,
+      _id: 1,
       pickupTime: 1,
       donationTitle: '$donation.title',
       restaurantName: '$donation.restaurantName',
@@ -125,6 +125,7 @@ const received = await donationRequestsCollection.aggregate([
     }
   }
 ]).toArray();
+
 
     res.json(received);
   } catch (err) {

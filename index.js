@@ -15,6 +15,10 @@ const app = express()
 app.use(cors())
 app.use(express.json())
 
+// jwt routes 
+const jwtRoutes = require('./routes/jwtRoutes');
+app.use('/jwt', jwtRoutes);
+
 //auth routes
 const authRoutes = require('./routes/authRoutes');
 app.use('/', authRoutes);
@@ -50,6 +54,7 @@ app.use('/', donationRequestRoutes);
 // transaction routes
 const transactionRoutes = require('./routes/transactionRoutes');
 app.use('/', transactionRoutes);
+
 // restaurant routes
 const restaurantRoutes = require('./routes/restaurantRoutes');
 app.use('/', restaurantRoutes);

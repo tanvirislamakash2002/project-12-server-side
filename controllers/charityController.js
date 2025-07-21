@@ -73,13 +73,14 @@ const updateCharityRequestStatus = async (req, res) => {
       return res.status(400).json({ message: 'Invalid status' });
     }
 
+    const request = await charityRequestsCollection.findOne({ _id: new ObjectId(id) });
+
     const result = await charityRequestsCollection.updateOne(
       { _id: new ObjectId(id) },
       { $set: { status } }
     );
 
-    if (status === 'approved') {
-      const request = await charityRequestsCollection.findOne({ _id: new ObjectId(id) });
+    if (status === 'approved' && request?.userEmail) {
       await usersCollection.updateOne(
         { email: request.userEmail },
         { $set: { role: 'charity' } }
@@ -88,8 +89,11 @@ const updateCharityRequestStatus = async (req, res) => {
 
     res.json({
       success: true,
-      updated: result.modifiedCount
+      updated: result.modifiedCount,
+      status, // 👈 now available on client side
+      userEmail: request?.userEmail || null // 👈 optional
     });
+
   } catch (err) {
     res.status(500).json({
       success: false,
@@ -97,6 +101,7 @@ const updateCharityRequestStatus = async (req, res) => {
     });
   }
 };
+
 
 module.exports = {
   submitCharityRequest,

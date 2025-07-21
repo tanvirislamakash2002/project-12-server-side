@@ -67,8 +67,43 @@ const updateDonation = async (req, res) => {
   }
 };
 
+// GET all donations
+const getAllDonations = async (req, res) => {
 
-// GET all donations with optional query (email, status)
+  try {
+    const { email, location, sortBy, onlyVerified } = req.query;
+
+    const db = client.db('ph-a12-db');
+    const donationsCollection = db.collection('donations');
+
+    const query = {};
+
+    if (email) query.restaurantEmail = email;
+    if (location) query.location = { $regex: location, $options: 'i' };
+
+    // ✅ Filtering logic
+    if (onlyVerified === 'true') {
+      query.status = 'Verified';
+    } else {
+      query.status = { $nin: ['Pending', 'Rejected'] };
+    }
+
+    // ✅ Sorting logic
+    let sortQuery = { createdAt: -1 }; // Default: newest first
+    if (sortBy === 'quantity') sortQuery = { quantity: -1 };
+    if (sortBy === 'pickupTime') sortQuery = { pickupTime: 1 };
+
+    const donations = await donationsCollection.find(query).sort(sortQuery).toArray();
+
+    res.json(donations);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }es.status(500).json({ message: err.message });
+
+
+};
+
+// GET my
 const getDonations = async (req, res) => {
   try {
     const { email, status, location, sortBy } = req.query;
@@ -261,6 +296,7 @@ const getTopRestaurants = async (req, res) => {
 
 
 
+
 module.exports = {
   getDonationById,
   addDonation,
@@ -271,5 +307,6 @@ module.exports = {
   getFeaturedDonations, 
   markDonationFeatured,
   getLatestDonationRequests,
-  getTopRestaurants
+  getTopRestaurants,
+  getAllDonations
 };

@@ -11,22 +11,22 @@ const {
 } = require('../controllers/userController');
 
 // Import middlewares
-const verifyFBToken = require('../middlewares/verifyFBToken');
+const verifyJWT = require('../middlewares/verifyJWT');
 const verifyAdmin = require('../middlewares/verifyAdmin');
 
 // GET all users (admin only)
-router.get('/users', verifyFBToken, verifyAdmin, getAllUsers);
+router.get('/users', verifyJWT, verifyAdmin, getAllUsers);
 
-// ✅ GET user by email 👇 (add this!)
-router.get('/users/:email', getUserByEmail);
+// GET user by email 
+router.get('/users/:email', verifyJWT, getUserByEmail);
 
 // GET user role by email
 router.get('/users/:email/role', getUserRole);
 
 // PATCH: update user role (admin only)
-router.patch('/users/:id/role', verifyFBToken, verifyAdmin, updateUserRole);
+router.patch('/users/:id/role', verifyJWT, verifyAdmin, updateUserRole);
 
 // DELETE: delete user (admin only)
-router.delete('/users/:id', verifyFBToken, verifyAdmin, deleteUser);
+router.delete('/users/:id', verifyJWT, verifyAdmin, deleteUser);
 
 module.exports = router;
