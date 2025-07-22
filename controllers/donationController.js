@@ -98,7 +98,7 @@ const getAllDonations = async (req, res) => {
     res.json(donations);
   } catch (err) {
     res.status(500).json({ message: err.message });
-  }es.status(500).json({ message: err.message });
+  }
 
 
 };

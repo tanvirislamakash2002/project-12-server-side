@@ -28,6 +28,7 @@ router.patch('/donation-requests/:id/reject', verifyJWT, verifyRestaurant, resta
 
 // Charity
 router.get('/donation-requests/my', verifyJWT, charityActions.getMyRequests);
+router.get('/donation-requests/my/single', verifyJWT, charityActions.getMySingleRequest);
 router.get('/donation-requests/pickups', verifyJWT, verifyCharity, charityActions.getMyPickups);
 router.delete('/donation-requests/:id', verifyJWT, verifyCharity, charityActions.cancelRequest);
 router.get('/donation-requests/received', verifyJWT, verifyCharity, charityActions.getReceivedDonations);

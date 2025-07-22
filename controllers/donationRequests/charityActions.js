@@ -39,6 +39,56 @@ exports.getMyRequests = async (req, res) => {
   res.json(requests);
 };
 
+exports.getMySingleRequest = async (req, res) => {
+  const { donationId, charityEmail } = req.query;
+
+  if (!donationId || !charityEmail) {
+    return res.status(400).json({ message: 'Missing donationId or charityEmail' });
+  }
+
+  try {
+    const request = await donationRequestsCollection.aggregate([
+      {
+        $match: {
+          charityEmail,
+          donationId: new ObjectId(donationId)
+        }
+      },
+      {
+        $lookup: {
+          from: 'donations',
+          localField: 'donationId',
+          foreignField: '_id',
+          as: 'donation',
+        },
+      },
+      { $unwind: '$donation' },
+      {
+        $project: {
+          _id: 1,
+          status: 1,
+          requestDescription: 1,
+          pickupTime: 1,
+          createdAt: 1,
+          donationTitle: '$donation.title',
+          restaurantName: '$donation.restaurantName',
+          foodType: '$donation.foodType',
+          quantity: '$donation.quantity',
+        },
+      },
+    ]).toArray();
+
+    if (request.length === 0) {
+      return res.status(404).json({ message: 'Request not found' });
+    }
+
+    res.json(request[0]);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+
 exports.getMyPickups = async (req, res) => {
   const { charityEmail } = req.query;
 
@@ -117,6 +167,7 @@ const received = await donationRequestsCollection.aggregate([
   {
     $project: {
       _id: 1,
+      donationId:1,
       pickupTime: 1,
       donationTitle: '$donation.title',
       restaurantName: '$donation.restaurantName',
