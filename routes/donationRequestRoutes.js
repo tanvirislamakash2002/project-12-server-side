@@ -19,7 +19,7 @@ router.post('/donation-requests', verifyJWT, verifyCharity, checkAndCreate.creat
 router.get('/donation-requests/latest', checkAndCreate.getLatestDonationRequests);
 
 // Pickup
-router.patch('/donation-requests/:id/confirm-pickup', verifyJWT, verifyCharity, pickupActions.confirmPickup);
+router.patch('/donation-requests/:id/confirm-pickup', verifyJWT, pickupActions.confirmPickup);
 
 // Restaurant
 router.get('/donation-requests', verifyJWT, verifyRestaurant, restaurantActions.getRequestsForRestaurant);

@@ -12,12 +12,18 @@ exports.checkRequest = async (req, res) => {
     return res.status(400).json({ message: 'Missing donationId or charityEmail' });
   }
 
-  const existingRequest = await donationRequestsCollection.findOne({
-    donationId: new ObjectId(donationId),
-    charityEmail,
-  });
+  // Get all requests for this donation by this charity, sorted by most recent
+  const requests = await donationRequestsCollection
+    .find({
+      donationId: new ObjectId(donationId),
+      charityEmail,
+    })
+    .sort({ createdAt: -1 })
+    .toArray();
 
-  res.json({ hasRequested: !!existingRequest });
+  const latestRequest = requests[0]; // Get most recent request
+
+  res.json({ request: latestRequest }); // could be undefined if no request exists
 };
 
 exports.createRequest = async (req, res) => {
@@ -33,13 +39,14 @@ exports.createRequest = async (req, res) => {
 
     const donationObjectId = new ObjectId(donationId);
 
-    const existingRequest = await donationRequestsCollection.findOne({
+    const pendingRequest = await donationRequestsCollection.findOne({
       donationId: donationObjectId,
       charityEmail,
+      status: 'Pending',
     });
 
-    if (existingRequest) {
-      return res.status(400).json({ message: 'You have already requested this donation!' });
+    if (pendingRequest) {
+      return res.status(400).json({ message: 'You already have a pending request for this donation.' });
     }
 
     const newRequest = {
