@@ -69,7 +69,7 @@ exports.getReviews = async (req, res) => {
       },
     ];
 
-    const reviews = await reviewsCollection.aggregate(pipeline).toArray();
+    const reviews = await reviewsCollection.aggregate(pipeline).sort({ _id: -1 }).toArray();
     res.json(reviews);
   } catch (err) {
     res.status(500).json({ message: err.message });

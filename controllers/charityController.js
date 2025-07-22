@@ -51,7 +51,7 @@ const getCharityRequests = async (req, res) => {
     const charityRequestsCollection = db.collection('charity-requests');
 
     const query = status ? { status } : {};
-    const requests = await charityRequestsCollection.find(query).toArray();
+    const requests = await charityRequestsCollection.find(query).sort({ _id: -1 }).toArray();
 
     res.json(requests);
   } catch (err) {

@@ -34,6 +34,7 @@ exports.getRequestsForRestaurant = async (req, res) => {
         status: 1,
       },
     },
+    { $sort: { _id: -1 } },
   ]).toArray();
 
   res.json(requests);

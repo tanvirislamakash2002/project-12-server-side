@@ -24,7 +24,8 @@ exports.getAllRequests = async (req, res) => {
           requestDescription: 1,
           status: 1 
         }
-      }
+      },
+    { $sort: { _id: -1 } },
     ]).toArray();
 
     res.json(requests);
