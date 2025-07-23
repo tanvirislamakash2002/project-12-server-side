@@ -12,7 +12,7 @@ exports.checkRequest = async (req, res) => {
     return res.status(400).json({ message: 'Missing donationId or charityEmail' });
   }
 
-  // Get all requests for this donation by this charity, sorted by most recent
+  // Get all requests for this donation by this charity
   const requests = await donationRequestsCollection
     .find({
       donationId: new ObjectId(donationId),
@@ -21,9 +21,9 @@ exports.checkRequest = async (req, res) => {
     .sort({ createdAt: -1 })
     .toArray();
 
-  const latestRequest = requests[0]; // Get most recent request
+  const latestRequest = requests[0]; 
 
-  res.json({ request: latestRequest }); // could be undefined if no request exists
+  res.json({ request: latestRequest });
 };
 
 exports.createRequest = async (req, res) => {
@@ -66,7 +66,7 @@ exports.createRequest = async (req, res) => {
   }
 };
 
-// GET latest 3 donation requests with joined info
+// GET latest 3 donation requests
 exports.getLatestDonationRequests = async (req, res) => {
   try {
     const requests = await donationRequestsCollection
@@ -74,8 +74,7 @@ exports.getLatestDonationRequests = async (req, res) => {
       .sort({ createdAt: -1 })
       .limit(3)
       .toArray();
-
-    // Enrich each with donation title + charity photo
+    
     const enriched = await Promise.all(
       requests.map(async (reqItem) => {
         const donation = await donationsCollection.findOne({

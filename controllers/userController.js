@@ -1,5 +1,3 @@
-// controllers/userController.js
-
 const { ObjectId } = require('mongodb');
 const { client } = require('../config/db');
 

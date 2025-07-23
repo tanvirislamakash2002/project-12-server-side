@@ -10,7 +10,6 @@ const {
 
 // Import middlewares
 const verifyJWT = require('../middlewares/verifyJWT');
-const verifyAdmin = require('../middlewares/verifyAdmin');
 
 // Toggle
 router.post('/favorites/toggle',verifyJWT, toggleFavorite);

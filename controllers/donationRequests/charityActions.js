@@ -34,6 +34,7 @@ exports.getMyRequests = async (req, res) => {
         quantity: '$donation.quantity',
       },
     },
+    { $sort: { _id: -1 } },
   ]).toArray();
 
   res.json(requests);
@@ -161,7 +162,7 @@ const received = await donationRequestsCollection.aggregate([
   {
     $unwind: {
       path: '$donation',
-      preserveNullAndEmptyArrays: false // or true for debugging
+      preserveNullAndEmptyArrays: false 
     }
   },
   {
@@ -174,7 +175,8 @@ const received = await donationRequestsCollection.aggregate([
       foodType: '$donation.foodType',
       quantity: '$donation.quantity'
     }
-  }
+  },
+    { $sort: { _id: -1 } },
 ]).toArray();
 
 

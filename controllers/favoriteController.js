@@ -2,7 +2,7 @@ const { ObjectId } = require('mongodb');
 const { client } = require('../config/db');
 const db = client.db('ph-a12-db');
 
-// Toggle (already works)
+// Toggle
 const toggleFavorite = async (req, res) => {
   try {
     const { userEmail, donationId } = req.body;
@@ -14,7 +14,6 @@ const toggleFavorite = async (req, res) => {
 
     const _donationId = new ObjectId(donationId);
 
-    // ✅ Use ObjectId here too
     const existing = await db.collection('favorites').findOne({ userEmail, donationId: _donationId });
 
     if (existing) {
@@ -36,7 +35,7 @@ const toggleFavorite = async (req, res) => {
 };
 
 
-// Check (already works)
+// Check
 const checkFavorite = async (req, res) => {
   try {
     const { userEmail, donationId } = req.query;
@@ -50,7 +49,7 @@ const checkFavorite = async (req, res) => {
   }
 };
 
-// ✅ NEW: Get all favorites with donation data
+// Get all favorites with donation data
 const getFavorites = async (req, res) => {
   try {
     const { userEmail } = req.query;
@@ -66,7 +65,8 @@ const getFavorites = async (req, res) => {
           as: 'donation'
         }
       },
-      { $unwind: '$donation' }
+      { $unwind: '$donation' },
+    { $sort: { _id: -1 } },
     ]).toArray();
     res.json(favorites);
   } catch (err) {
@@ -74,7 +74,7 @@ const getFavorites = async (req, res) => {
   }
 };
 
-// ✅ NEW: Remove single favorite by ID
+// Remove single favorite by ID
 const deleteFavorite = async (req, res) => {
   try {
     const { id } = req.params;

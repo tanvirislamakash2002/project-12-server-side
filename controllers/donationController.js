@@ -1,5 +1,3 @@
-// controllers/donationController.js
-
 const { ObjectId } = require('mongodb');
 const { client } = require('../config/db');
 
@@ -56,7 +54,6 @@ const updateDonation = async (req, res) => {
       return res.status(404).json({ message: 'Donation not found.' });
     }
 
-    // Even if no fields are "modified", we consider it successful if matched
     res.status(200).json({
       message: result.modifiedCount ? 'Donation updated.' : 'No fields changed.',
       modified: result.modifiedCount > 0,
@@ -81,15 +78,15 @@ const getAllDonations = async (req, res) => {
     if (email) query.restaurantEmail = email;
     if (location) query.location = { $regex: location, $options: 'i' };
 
-    // ✅ Filtering logic
+    // Filtering logic
     if (onlyVerified === 'true') {
       query.status = 'Verified';
     } else {
       query.status = { $nin: ['Pending', 'Rejected'] };
     }
 
-    // ✅ Sorting logic
-    let sortQuery = { createdAt: -1 }; // Default: newest first
+    // Sorting logic
+    let sortQuery = { createdAt: -1 }; 
     if (sortBy === 'quantity') sortQuery = { quantity: -1 };
     if (sortBy === 'pickupTime') sortQuery = { pickupTime: 1 };
 
@@ -116,7 +113,7 @@ const getDonations = async (req, res) => {
     if (status) query.status = status;
     if (location) query.location = { $regex: location, $options: 'i' };
 
-    let sortQuery = { createdAt: -1 }; // default sort
+    let sortQuery = { createdAt: -1 };
     if (sortBy === 'quantity') sortQuery = { quantity: -1 };
     if (sortBy === 'pickupTime') sortQuery = { pickupTime: 1 };
 
@@ -183,7 +180,7 @@ const getFeaturedDonations = async (req, res) => {
   try {
     const db = client.db('ph-a12-db');
     const donations = db.collection('donations');
-    const featured = await donations.find({ status: 'Verified', featured: true }).limit(4).toArray();
+    const featured = await donations.find({ status: 'Verified', featured: true }).limit(4).sort({createdAt:-1}).toArray();
     res.json(featured);
   } catch (err) {
     res.status(500).json({ message: err.message });

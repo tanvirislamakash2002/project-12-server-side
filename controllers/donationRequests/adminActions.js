@@ -1,4 +1,3 @@
-// Get all charity requests (for manage page)
 const { ObjectId } = require('mongodb');
 const { client } = require('../../config/db');
 const db = client.db('ph-a12-db');

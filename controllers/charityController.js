@@ -90,8 +90,8 @@ const updateCharityRequestStatus = async (req, res) => {
     res.json({
       success: true,
       updated: result.modifiedCount,
-      status, // 👈 now available on client side
-      userEmail: request?.userEmail || null // 👈 optional
+      status,
+      userEmail: request?.userEmail || null
     });
 
   } catch (err) {

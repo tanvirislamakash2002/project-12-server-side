@@ -16,7 +16,7 @@ exports.getDonationStats = async (req, res) => {
       },
       {
         $addFields: {
-          quantityNumber: { $toInt: "$quantity" }  // 🔁 Convert string to number
+          quantityNumber: { $toInt: "$quantity" }  
         }
       },
       {

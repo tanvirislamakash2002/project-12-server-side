@@ -15,7 +15,7 @@ const createPaymentIntent = async (req, res) => {
       amount,
       currency: 'usd',
       payment_method_types: ['card'],
-      metadata: metadata || {} // Optional: attach any custom metadata
+      metadata: metadata || {} 
     });
 
     res.json({

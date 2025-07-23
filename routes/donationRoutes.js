@@ -4,12 +4,11 @@ const router = express.Router();
 // Import your donation controller
 const donationController = require('../controllers/donationController');
 
-// If you use middlewares:
+// Import middlewares
 const verifyJWT = require('../middlewares/verifyJWT');
 const verifyRestaurant = require('../middlewares/verifyRestaurant');
 const verifyAdmin = require('../middlewares/verifyAdmin');
 
-// Define your routes:
 
 // Add new donation
 router.post('/add-donation', verifyJWT, verifyRestaurant, donationController.addDonation);
