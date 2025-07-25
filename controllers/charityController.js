@@ -3,7 +3,7 @@ const { client } = require('../config/db');
 // POST: handle new charity request
 const submitCharityRequest = async (req, res) => {
   try {
-    const { paymentId, userEmail, organizationName, missionStatement } = req.body;
+    const { paymentId, userName, userEmail, organizationName, missionStatement } = req.body;
 
     const db = client.db('ph-a12-db');
     const charityRequestsCollection = db.collection('charity-requests');
@@ -21,6 +21,7 @@ const submitCharityRequest = async (req, res) => {
     }
 
     const newRequest = {
+      userName,
       userEmail,
       organizationName,
       missionStatement,

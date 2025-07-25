@@ -32,6 +32,7 @@ exports.getMyRequests = async (req, res) => {
         restaurantName: '$donation.restaurantName',
         foodType: '$donation.foodType',
         quantity: '$donation.quantity',
+        quantityUnit: '$donation.quantityUnit',
       },
     },
     { $sort: { _id: -1 } },
@@ -118,6 +119,7 @@ exports.getMyPickups = async (req, res) => {
         location: '$donation.location',
         foodType: '$donation.foodType',
         quantity: '$donation.quantity',
+        quantityUnit: '$donation.quantityUnit',
       },
     },
   ]).toArray();
@@ -173,7 +175,8 @@ const received = await donationRequestsCollection.aggregate([
       donationTitle: '$donation.title',
       restaurantName: '$donation.restaurantName',
       foodType: '$donation.foodType',
-      quantity: '$donation.quantity'
+      quantity: '$donation.quantity',
+      quantityUnit: '$donation.quantityUnit'
     }
   },
     { $sort: { _id: -1 } },
