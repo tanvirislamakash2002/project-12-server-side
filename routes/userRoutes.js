@@ -20,6 +20,12 @@ router.get('/users', verifyJWT, verifyAdmin, getAllUsers);
 // GET user by email 
 router.get('/users/:email', verifyJWT, getUserByEmail);
 
+// PATCH: update user profile info
+router.patch('/users/:email/profile', verifyJWT, async (req, res) => {
+  const { updateProfileInfo } = require('../controllers/userController');
+  await updateProfileInfo(req, res);
+});
+
 // GET user role by email
 router.get('/users/:email/role', getUserRole);
 
